@@ -1,6 +1,7 @@
 import { Navigate, type RouteObject } from "react-router-dom";
 import { MainLayout } from "@/layouts/main-layout";
 import { DashboardLayout } from "@/layouts/dashboard-layout";
+import { AdminLayout } from "@/layouts/admin-layout";
 import { NotFoundPage } from "@/pages/not-found";
 import { AdminProtectedRoute } from "@/components/admin-protected-route";
 import { ForbiddenPage, ServerErrorPage, ServiceUnavailablePage } from "@/pages/error-page";
@@ -21,6 +22,7 @@ export const appRoutes: RouteObject[] = [
           { path: "academy", lazy: async () => ({ Component: (await import("@/pages/community")).AcademyPage }) },
           { path: "labs", lazy: async () => ({ Component: (await import("@/pages/labs")).LabsPage }) },
           { path: "challenges", element: <Navigate to="/labs" replace /> },
+          { path: "quiz/:quizId/take", lazy: async () => ({ Component: (await import("@/pages/quiz-take")).QuizTakePage }) },
           { path: "leaderboard", lazy: async () => ({ Component: (await import("@/pages/community")).LeaderboardPage }) },
           { path: "login", lazy: async () => ({ Component: (await import("@/pages/login")).LoginPage }) },
           { path: "change-password", lazy: async () => ({ Component: (await import("@/pages/change-password")).ChangePasswordPage }) },
@@ -29,11 +31,61 @@ export const appRoutes: RouteObject[] = [
             path: "admin/dashboard",
             lazy: async () => {
               const { AdminDashboardPage } = await import("@/pages/admin-dashboard");
-              return { Component: () => <AdminProtectedRoute><AdminDashboardPage /></AdminProtectedRoute> };
+              return { Component: () => <AdminProtectedRoute><AdminLayout><AdminDashboardPage /></AdminLayout></AdminProtectedRoute> };
             },
           },
           { path: "admin-dashboard", element: <Navigate to="/admin/dashboard" replace /> },
           { path: "admin", element: <Navigate to="/admin/dashboard" replace /> },
+          {
+            path: "admin/assessment-results",
+            lazy: async () => {
+              const { AdminAssessmentResultsPage } = await import("@/pages/admin-assessment-results");
+              return { Component: () => <AdminProtectedRoute><AdminLayout><AdminAssessmentResultsPage /></AdminLayout></AdminProtectedRoute> };
+            },
+          },
+          {
+            path: "admin/academy-status",
+            lazy: async () => {
+              const { AcademyStatusPage } = await import("@/pages/admin-academy-status");
+              return { Component: () => <AdminProtectedRoute><AdminLayout><AcademyStatusPage /></AdminLayout></AdminProtectedRoute> };
+            },
+          },
+          {
+            path: "admin/courses",
+            element: <Navigate to="/admin/dashboard#admin-curriculum" replace />,
+          },
+          {
+            path: "admin/modules",
+            element: <Navigate to="/admin/dashboard#admin-curriculum" replace />,
+          },
+          {
+            path: "admin/questions",
+            element: <Navigate to="/admin/dashboard#admin-curriculum" replace />,
+          },
+          {
+            path: "admin/quizzes",
+            element: <Navigate to="/admin/dashboard#admin-curriculum" replace />,
+          },
+          {
+            path: "admin/users",
+            element: <Navigate to="/admin/dashboard#admin-users" replace />,
+          },
+          {
+            path: "admin/roles",
+            element: <Navigate to="/admin/dashboard#admin-users" replace />,
+          },
+          {
+            path: "admin/progress",
+            element: <Navigate to="/admin/dashboard#admin-activity" replace />,
+          },
+          {
+            path: "admin/statistics",
+            element: <Navigate to="/admin/dashboard#admin-overview" replace />,
+          },
+          {
+            path: "admin/settings",
+            element: <Navigate to="/admin/dashboard#admin-settings" replace />,
+          },
         ],
       },
       {

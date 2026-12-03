@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, BookOpen, Download, FilePlus2, Save, ShieldCheck } from 'lucide-react';
-import { pathInputSchema, type PathInput } from '@codekita/shared';
+import { assessmentSchema, pathInputSchema, type PathInput } from '@codekita/shared';
 import { academyApi, type AdminPath } from '@/lib/academy-api';
 import { Button } from '@/components/ui/button';
 import { DataState, PageHeading } from '@/components/academy/shared';
 import { ManagementPanel } from '@/components/academy/management-panel';
+import { Markdown } from '@/components/academy/markdown';
 import { managementApi } from '@/lib/management-api';
 import { useTranslation } from 'react-i18next';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -14,7 +15,7 @@ const empty: PathInput = {
     title: '',
     slug: '',
     description: '',
-    academy: 'programming',
+    academy: 'cybersecurity',
     difficulty: 'Beginner',
     estimatedMinutes: 60,
     skills: [],
@@ -22,7 +23,7 @@ const empty: PathInput = {
     isPublished: false,
     modules: [],
 };
-const moduleTemplate = [
+const moduleTemplate: PathInput['modules'] = [
     {
         slug: 'unique-path-module-slug',
         title: 'Module title',
@@ -44,16 +45,18 @@ const moduleTemplate = [
 export function AdminDashboardPage() {
     const { t } = useTranslation('dashboard');
     const [navigationOpen, setNavigationOpen] = useState(false);
+    const [preview, setPreview] = useState(false);
     const [pathPage, setPathPage] = useState(1), [pathSearch, setPathSearch] = useState(''), [pathStatus, setPathStatus] = useState('all');
     const paths = useQuery({ queryKey: ['admin-paths', pathPage, pathSearch, pathStatus], queryFn: () => academyApi.adminPathPage(pathPage, pathSearch, pathStatus) });
     const templates = useQuery({ queryKey: ['admin-starter'], queryFn: academyApi.adminStarter });
     const categories = useQuery({ queryKey: ['admin-categories'], queryFn: managementApi.adminCategories });
     const client = useQueryClient();
-    const [selected, setSelected] = useState<AdminPath | null>(null), [form, setForm] = useState<PathInput>(empty), [modules, setModules] = useState(JSON.stringify(moduleTemplate, null, 2)), [error, setError] = useState(''), [message, setMessage] = useState('');
+    const [selected, setSelected] = useState<AdminPath | null>(null), [form, setForm] = useState<PathInput>(empty), [modules, setModules] = useState<PathInput['modules']>(moduleTemplate), [error, setError] = useState(''), [message, setMessage] = useState('');
     const write = useMutation({
         mutationFn: (input: PathInput) => academyApi.writePath(input, selected?.id),
         onSuccess: async () => {
             setMessage('Curriculum saved. Existing learning records have been preserved.');
+            if (!selected) { setForm(empty); setModules(structuredClone(moduleTemplate)); }
             await Promise.all([
                 client.invalidateQueries({ queryKey: ['admin-paths'] }),
                 client.invalidateQueries({ queryKey: ['paths'] }),
@@ -71,11 +74,13 @@ export function AdminDashboardPage() {
         setMessage('');
     };
     const edit = (path: AdminPath) => {
+        const invalid = path.modules.flatMap(module => module.lessons).find(lesson => !assessmentSchema.safeParse(lesson.assessment).success);
+        if (invalid) { setError(`Cannot edit ${invalid.title}: its assessment is invalid. Existing data has not been changed.`); return; }
         setSelected(path);
         setForm({ ...path, modules: [] });
         setError('');
         setMessage('');
-        setModules(JSON.stringify(path.modules.map(module => ({
+        setModules(path.modules.map(module => ({
             id: module.id,
             slug: module.slug ?? module.id,
             title: module.title,
@@ -85,9 +90,9 @@ export function AdminDashboardPage() {
                 title: lesson.title,
                 content: lesson.content ?? '',
                 objectives: lesson.objectives,
-                assessment: lesson.assessment,
+                assessment: assessmentSchema.parse(lesson.assessment),
             })),
-        })), null, 2));
+        })));
     };
     const save = (event: React.FormEvent) => {
         event.preventDefault();
@@ -97,7 +102,7 @@ export function AdminDashboardPage() {
             const parsed = pathInputSchema.safeParse({
                 ...form,
                 skills: form.skills.filter(Boolean),
-                modules: JSON.parse(modules),
+                modules,
             });
             if (!parsed.success) {
                 setError(parsed.error.issues
@@ -109,7 +114,7 @@ export function AdminDashboardPage() {
             if (!selected || window.confirm(t('confirmCurriculum'))) write.mutate(parsed.data);
         }
         catch {
-            setError('Modules must be valid JSON. Check commas, quotation marks, and brackets.');
+            setError('Unable to validate the curriculum. Check the lesson fields and try again.');
         }
     };
     const navigation = <nav aria-label={t('adminNav')} className="space-y-2">{[['admin-overview', 'overview'], ['admin-curriculum', 'curriculum'], ['admin-categories', 'categories'], ['admin-users', 'users'], ['admin-activity', 'activityMonitoring'], ['admin-certificates', 'certificateManagement'], ['admin-settings', 'platformSettings']].map(([id, label]) => <a key={id} href={`#${id}`} onClick={() => setNavigationOpen(false)} className="block rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground">{t(label)}</a>)}<Link className="block px-3 py-2 text-sm text-primary" to="/dashboard">{t('studentWorkspace')}</Link></nav>;
@@ -121,7 +126,7 @@ export function AdminDashboardPage() {
       <PageHeading eyebrow="Administrator workspace" title="Curriculum management" description="The existing CodeKita admin panel, extended with validated path, module, section, lesson, and assessment editing." action={<Button variant="outline" onClick={() => {
                 setSelected(null);
                 setForm(empty);
-                setModules(JSON.stringify(moduleTemplate, null, 2));
+            setModules(structuredClone(moduleTemplate));
                 setError('');
                 setMessage('');
             }}>
@@ -168,7 +173,7 @@ export function AdminDashboardPage() {
             {templates.isPending ? (<p className="muted">Loading templates…</p>) : templates.isError ? (<p className="muted">Templates are unavailable.</p>) : (templates.data.map(template => (<button key={template.slug} className="mb-2 w-full rounded-lg border border-border p-3 text-left text-xs leading-5 hover:border-primary/40" onClick={() => {
                 setSelected(null);
                 setForm({ ...template, isPublished: false });
-                setModules(JSON.stringify(template.modules, null, 2));
+                setModules(structuredClone(template.modules));
                 setError('');
                 setMessage('Template loaded as a draft. Review the curriculum before saving.');
             }}>
@@ -242,19 +247,30 @@ export function AdminDashboardPage() {
               References and circular dependencies are checked by the server.
             </p>
           </div>
-          <div>
-            <label htmlFor="path-modules" className="mb-2 block text-xs">
-              Modules, sections, Markdown lessons & assessments (JSON)
-            </label>
-            <p className="mb-3 text-xs leading-6 text-muted-foreground">
-              Array order defines the roadmap. Each module needs a globally unique slug. Existing
-              IDs and slugs must be retained. Each section requires content, objectives, and a
-              question with options and a zero-based correctIndex.
-            </p>
-            <textarea id="path-modules" className="field min-h-[500px] font-mono text-xs leading-6" spellCheck={false} value={modules} onChange={event => {
-            setModules(event.target.value);
-            setMessage('');
-        }}/>
+          <div className="space-y-4">
+            <h3 className="text-lg">Modules and lessons</h3>
+            <p className="text-xs text-muted-foreground">Existing identifiers are locked to preserve learner progress. Use Markdown for lesson content.</p>
+            {modules.map((module, mi) => <section key={module.id ?? mi} className="space-y-4 rounded-lg border border-border p-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="text-sm">Module title<input className="field mt-1" value={module.title} onChange={e => setModules(current => current.map((item, i) => i === mi ? { ...item, title: e.target.value } : item))} /></label>
+                <label className="text-sm">Module slug<input className="field mt-1" disabled={!!module.id} value={module.slug} onChange={e => setModules(current => current.map((item, i) => i === mi ? { ...item, slug: e.target.value } : item))} /></label>
+              </div>
+              {module.lessons.map((lesson, li) => {
+                const change = (patch: Partial<typeof lesson>) => setModules(current => current.map((item, i) => i === mi ? { ...item, lessons: item.lessons.map((entry, j) => j === li ? { ...entry, ...patch } : entry) } : item));
+                const move = (direction: number) => setModules(current => current.map((item, i) => { if (i !== mi) return item; const lessons = [...item.lessons]; const target = li + direction; if (target < 0 || target >= lessons.length) return item; [lessons[li], lessons[target]] = [lessons[target], lessons[li]]; return { ...item, lessons }; }));
+                return <article key={lesson.id ?? li} className="space-y-3 rounded-lg border border-border p-4">
+                  <div className="flex flex-wrap items-center gap-2"><strong className="mr-auto">Lesson {li + 1}</strong><Button type="button" size="sm" variant="outline" disabled={li === 0} onClick={() => move(-1)}>Move up</Button><Button type="button" size="sm" variant="outline" disabled={li === module.lessons.length - 1} onClick={() => move(1)}>Move down</Button>{!lesson.id && <Button type="button" size="sm" variant="outline" onClick={() => setModules(current => current.map((item, i) => i === mi ? { ...item, lessons: item.lessons.filter((_, j) => j !== li) } : item))}>Remove</Button>}</div>
+                  <div className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Lesson title<input className="field mt-1" value={lesson.title} onChange={e => change({ title: e.target.value })} /></label><label className="text-sm">Lesson slug<input className="field mt-1" disabled={!!lesson.id} value={lesson.slug} onChange={e => change({ slug: e.target.value })} /></label></div>
+                  <label className="block text-sm">Objectives (one per line)<textarea className="field mt-1" value={lesson.objectives.join('\n')} onChange={e => change({ objectives: e.target.value.split('\n') })} /></label>
+                  <label className="block text-sm">Lesson material (Markdown)<textarea className="field mt-1 min-h-56 font-mono text-xs" value={lesson.content} onChange={e => change({ content: e.target.value })} /></label>
+                  {preview && <div className="rounded-lg border border-border p-4"><Markdown content={lesson.content} /></div>}
+                  <fieldset className="space-y-2"><legend className="text-sm">Lesson assessment (single choice)</legend><label className="block text-xs">Question<input className="field mt-1" value={lesson.assessment.question} onChange={e => change({ assessment: { ...lesson.assessment, question: e.target.value } })} /></label>{lesson.assessment.options.map((option, oi) => <label className="flex items-center gap-2" key={oi}><input type="radio" name={`answer-${mi}-${li}`} checked={lesson.assessment.correctIndex === oi} onChange={() => change({ assessment: { ...lesson.assessment, correctIndex: oi } })} /><span className="sr-only">Correct answer {oi + 1}</span><input className="field" aria-label={`Answer option ${oi + 1}`} value={option} onChange={e => change({ assessment: { ...lesson.assessment, options: lesson.assessment.options.map((value, index) => index === oi ? e.target.value : value) } })} /></label>)}{lesson.assessment.options.length < 6 && <Button type="button" size="sm" variant="outline" onClick={() => change({ assessment: { ...lesson.assessment, options: [...lesson.assessment.options, ''] } })}>Add option</Button>}</fieldset>
+                </article>;
+              })}
+              <Button type="button" variant="outline" onClick={() => setModules(current => current.map((item, i) => i === mi ? { ...item, lessons: [...item.lessons, { slug: '', title: '', content: '', objectives: [], assessment: { question: '', options: ['', ''], correctIndex: 0 } }] } : item))}>Add lesson</Button>
+              {!module.id && <Button type="button" variant="outline" className="ml-2" onClick={() => setModules(current => current.filter((_, i) => i !== mi))}>Remove module</Button>}
+            </section>)}
+            <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => setModules(current => [...current, { title: '', slug: '', lessons: [] }])}>Add module</Button><Button type="button" variant="outline" onClick={() => setPreview(value => !value)}>{preview ? 'Hide previews' : 'Preview lessons'}</Button></div>
           </div>
           <label className="block text-sm">Category
             <select className="field mt-2" value={form.categoryId ?? ''} onChange={event => set('categoryId', event.target.value || null)} disabled={categories.isPending || categories.isError}>

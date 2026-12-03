@@ -8,7 +8,19 @@ export function tableOfContents(content: string) {
   return content.replace(/```[^\n]*\n[\s\S]*?```/g, "").split("\n").filter((line) => /^##?\s/.test(line)).map((line, index) => ({ title: line.replace(/^#+\s/, ""), id: `${headingId(line.replace(/^#+\s/, ""))}-${index}` }));
 }
 function inline(text: string) {
-  return text.split(/(`[^`]+`|\*\*[^*]+\*\*)/g).map((part, index) => part.startsWith("`") ? <code key={index} className="rounded bg-accent px-1.5 py-0.5 font-mono text-[.85em] text-codekita-secondary">{part.slice(1, -1)}</code> : part.startsWith("**") ? <strong className="font-semibold text-foreground" key={index}>{part.slice(2, -2)}</strong> : <Fragment key={index}>{part}</Fragment>);
+  return text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g).map((part, index) => {
+    if (part.startsWith("`")) return <code key={index} className="rounded bg-accent px-1.5 py-0.5 font-mono text-[.85em] text-codekita-secondary">{part.slice(1, -1)}</code>;
+    if (part.startsWith("**")) return <strong className="font-semibold text-foreground" key={index}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("*")) return <em key={index}>{part.slice(1, -1)}</em>;
+    const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
+    if (link) {
+      try {
+        const url = new URL(link[2]);
+        if (url.protocol === "https:" || url.protocol === "http:") return <a key={index} href={url.href} target="_blank" rel="noopener noreferrer" className="text-primary underline">{link[1]}</a>;
+      } catch { /* Render invalid URLs as text. */ }
+    }
+    return <Fragment key={index}>{part}</Fragment>;
+  });
 }
 function highlight(code: string) {
   // React text nodes only: never evaluate code or inject HTML from curriculum.
@@ -19,7 +31,7 @@ function CodeBlock({ code, language }: { code: string; language: string }) {
   return <div className="my-6 min-w-0 overflow-hidden rounded-xl border border-border bg-background"><div className="flex items-center justify-between border-b border-border px-4 py-2"><span className="font-mono text-[10px] text-muted-foreground">{language || "code"}</span><Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { void navigator.clipboard.writeText(code).then(() => setMessage("Copied"), () => setMessage("Copy unavailable")); }}>{message === "Copied" ? <Check size={13} /> : <Copy size={13} />}<span className="ml-2" aria-live="polite">{message || "Copy"}</span></Button></div><pre className="overflow-x-auto p-5 font-mono text-xs leading-7 text-foreground"><code>{highlight(code)}</code></pre></div>;
 }
 // Deliberately limited Markdown dialect: headings, paragraphs, lists, tables, fenced code.
-// Raw HTML, arbitrary URLs, images, and scripts are rendered as text, never injected.
+// Raw HTML, unsafe URLs, images, and scripts are rendered as text, never injected.
 export function Markdown({ content }: { content: string }) {
   const lines = content.split("\n"), blocks: React.ReactNode[] = [];
   let heading = 0;

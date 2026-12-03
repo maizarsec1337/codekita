@@ -27,4 +27,14 @@ export const labInputSchema = z.object({
   hint: z.string().max(3000), isPublished: z.boolean(),
 }).strict();
 export type LabDto = z.infer<typeof labInputSchema>;
+export const questionInputSchema = z.object({
+  type: z.enum(["multiple-choice-single", "multiple-choice-multiple", "true-false"]),
+  question: z.string().min(1).max(2000),
+  points: z.number().int().min(1).max(100),
+  order: z.number().int().min(0),
+  options: z.array(z.object({ text: z.string().min(1).max(500), isCorrect: z.boolean() })).min(2).max(6),
+  explanation: z.string().max(2000).optional(),
+}).strict();
+export type QuestionInput = z.infer<typeof questionInputSchema>;
+export interface QuestionDto extends QuestionInput { id: string; title: string; modules: { id: string; title: string; lessons: { id: string; title: string }[] }[] }
 export interface AdminStatistics { users: number; courses: number; enrollments: number; certificates: number; quizAttempts: number }

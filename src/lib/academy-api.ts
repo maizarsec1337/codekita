@@ -17,6 +17,8 @@ export const academyApi = {
   adminPathPage: (page: number, search: string, status: string) => request<{ items: AdminPath[]; total: number }>(`/admin/path-page?${new URLSearchParams({ page: String(page), search, status })}`),
   adminStarter: () => request<PathInput[]>("/admin/starter-content"),
   writePath: (input: PathInput, id?: string) => request(id ? `/admin/paths/${id}` : "/admin/paths", { method: id ? "PATCH" : "POST", body: JSON.stringify(input) }),
+  adminAcademyStatus: () => request<{ academy: string; status: string }[]>("/admin/academy-status"),
+  setAcademyStatus: (academy: string, status: "ACTIVE" | "COMING_SOON") => request(`/admin/academy-status/${academy}`, { method: "PATCH", body: JSON.stringify({ status }) }),
 };
 export interface AdminPath extends Omit<PathInput, "modules"> {
   id: string;

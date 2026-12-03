@@ -131,5 +131,22 @@
   "signOutDevice": "Sign out of this device",
   "signOutError": "Sign out failed. Try again to revoke the server session.",
   "storageError": "This browser does not allow saving preferences.",
-  "localPreferences": "Preferences apply to this browser only."
+  "localPreferences": "Preferences apply to this browser only.",
+  "admin:overview": "Overview",
+  "admin:academy": "Academy",
+  "admin:learningPaths": "Learning Paths",
+  "admin:courses": "Courses",
+  "admin:modules": "Modules & Materials",
+  "admin:questionBank": "Question Bank",
+  "admin:quizzes": "Quizzes & Assessment",
+  "admin:users": "Users",
+  "admin:roles": "Roles & Permissions",
+  "admin:progress": "Learning Progress",
+  "admin:statistics": "Statistics & Analytics",
+  "admin:settings": "Platform Settings",
+  "Admin control center": "Admin Control Center",
+  "Signed in as": "Signed in as",
+  "View site": "View site",
+  "Sign out failed": "Sign out failed",
+  "skip": "Skip to content"
 }

@@ -36,6 +36,7 @@ model User {
   profile      Profile?
   courses      Course[] @relation("InstructorCourses")
   quizResults  QuizResult[]
+  quizAttempts QuizAttempt[]
   labDrafts    LabDraft[]
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
@@ -106,6 +107,8 @@ model Lesson {
   content     String?
   videoUrl    String?
   order       Int
+  isPublished Boolean  @default(false)
+  estimatedMinutes Int @default(15)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   progress    LearningProgress[]
@@ -201,15 +204,87 @@ model Category {
   updatedAt   DateTime @updatedAt
 }
 
+model AcademyStatus {
+  id        String @id @default(uuid()) @db.Uuid
+  academy   String @unique
+  status    String @default("COMING_SOON") // ACTIVE | COMING_SOON
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+}
+
 model Quiz {
-  id           String @id @default(uuid()) @db.Uuid
-  lessonId     String @unique @db.Uuid
-  lesson       Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-  question     String
-  options      String[]
-  correctIndex Int
-  results      QuizResult[]
-  updatedAt    DateTime @updatedAt
+  id                 String              @id @default(uuid()) @db.Uuid
+  lessonId           String            @unique @db.Uuid
+  lesson             Lesson              @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  title              String            @default("")
+  question           String
+  options            String[]
+  correctIndex       Int
+  description        String?
+  passingScore       Int               @default(70)
+  maxAttempts        Int               @default(3)
+  timeLimitMinutes   Int?
+  shuffleQuestions   Boolean           @default(false)
+  shuffleOptions     Boolean           @default(false)
+  showAnswers        Boolean           @default(false)
+  isPublished        Boolean           @default(false)
+  version            Int               @default(1)
+  questions          Question[]
+  attempts           QuizAttempt[]
+  results            QuizResult[]
+  updatedAt          DateTime @updatedAt
+}
+
+model Question {
+  id          String    @id @default(uuid()) @db.Uuid
+  quiz        Quiz      @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  quizId      String    @db.Uuid
+  type        String    // multiple-choice-single | multiple-choice-multiple | true-false
+  question    String
+  points      Int       @default(1)
+  order       Int
+  explanation String?
+  options     AnswerOption[]
+  responses   QuizResponse[]
+}
+
+model AnswerOption {
+  id        String @id @default(uuid()) @db.Uuid
+  question  Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  questionId String  @db.Uuid
+  text      String
+  isCorrect Boolean @default(false)
+  order     Int
+}
+
+model QuizAttempt {
+  id          String   @id @default(uuid()) @db.Uuid
+  quiz        Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  quizId      String   @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String   @db.Uuid
+  attemptNumber Int
+  score       Int
+  maxScore    Int
+  passed      Boolean
+  startedAt   DateTime @default(now())
+  completedAt DateTime?
+  responses   QuizResponse[]
+  @@index([quizId, userId])
+  @@index([userId, startedAt])
+}
+
+model QuizResponse {
+  id           String   @id @default(uuid()) @db.Uuid
+  attempt      QuizAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  attemptId    String   @db.Uuid
+  question     Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  questionId   String   @db.Uuid
+  selectedOptionIds String[] @default([])
+  answerText   String?
+  isCorrect    Boolean
+  pointsAwarded Int    @default(0)
+  @@index([attemptId, questionId])
 }
 
 model QuizResult {

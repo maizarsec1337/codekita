@@ -131,5 +131,22 @@
   "signOutDevice": "Keluar dari perangkat ini",
   "signOutError": "Gagal keluar. Coba lagi untuk mencabut sesi server.",
   "storageError": "Browser ini tidak mengizinkan penyimpanan preferensi.",
-  "localPreferences": "Preferensi hanya berlaku pada browser ini."
+  "localPreferences": "Preferensi hanya berlaku pada browser ini.",
+  "admin:overview": "Gambaran Umum",
+  "admin:academy": "Akademi",
+  "admin:learningPaths": "Jalur Pembelajaran",
+  "admin:courses": "Kursus",
+  "admin:modules": "Modul & Materi",
+  "admin:questionBank": "Bank Soal",
+  "admin:quizzes": "Kuis & Penilaian",
+  "admin:users": "Pengguna",
+  "admin:roles": "Role & Izin",
+  "admin:progress": "Progres Pembelajaran",
+  "admin:statistics": "Statistik & Analitik",
+  "admin:settings": "Pengaturan Platform",
+  "Admin control center": "Pusat Kontrol Admin",
+  "Signed in as": "Masuk sebagai",
+  "View site": "Lihat Situs",
+  "Sign out failed": "Gagal keluar",
+  "skip": "Lewati ke konten"
 }

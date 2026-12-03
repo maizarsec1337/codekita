@@ -41,3 +41,4 @@ export * from "./academy";
 export * from "./platform";
 export { starterPaths } from "./starter-content";
 export { publicCatalogueSchema, type PublicCatalogue } from "./public-catalogue";
+export { questionInputSchema, type QuestionInput, type QuestionDto } from "./platform";

@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Prisma, type Course } from "@prisma/client";
 import { assessmentSchema, type Academy, type DashboardData, type PathInput, type PathSummary, type SessionPayload } from "@codekita/shared";
 import { PrismaService } from "../../database/prisma.service";
+import { AcademyStatusService } from "./academy-status.service";
 import { assertSequence, streaks } from "./progress";
 
 const structure = { modules: { orderBy: [{ order: "asc" as const }, { id: "asc" as const }], include: { lessons: { orderBy: [{ order: "asc" as const }, { id: "asc" as const }] } } } };
@@ -14,17 +15,26 @@ function summary(course: CourseTree): PathSummary {
 
 @Injectable()
 export class AcademyService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly academyStatus: AcademyStatusService) {}
 
   async paths() {
     try {
-      return (await this.prisma.course.findMany({ where: { isPublished: true }, include: structure, orderBy: { createdAt: "asc" } })).map(summary);
+      const activeAcademies = await this.academyStatus.list();
+      const activeSet = new Set(activeAcademies.filter((s) => s.status === "ACTIVE").map((s) => s.academy));
+      const courses = await this.prisma.course.findMany({
+        where: { isPublished: true, academy: { in: Array.from(activeSet) } },
+        include: structure,
+        orderBy: { createdAt: "asc" },
+      });
+      return courses.map(summary);
     } catch { throw new ServiceUnavailableException("The learning catalogue is unavailable. Please try again shortly."); }
   }
 
   private async path(slug: string, db: Prisma.TransactionClient = this.prisma) {
     const course = await db.course.findUnique({ where: { slug }, include: structure });
     if (!course?.isPublished) throw new NotFoundException("Learning path not found");
+    const status = await db.academyStatus.findUnique({ where: { academy: course.academy }, select: { status: true } });
+    if (!status || status.status !== "ACTIVE") throw new NotFoundException("Learning path not found");
     return course;
   }
 
@@ -52,10 +62,11 @@ export class AcademyService {
       return db.enrollment.upsert({ where: { userId_courseId: { userId, courseId: course.id } }, create: { userId, courseId: course.id }, update: {} });
     });
   }
-
   private async access(userId: string, moduleSlug: string, sectionSlug: string, db: Prisma.TransactionClient) {
     const module = await db.courseModule.findFirst({ where: { OR: [{ slug: moduleSlug }, ...(isUuid(moduleSlug) ? [{ id: moduleSlug }] : [])] }, include: { course: { include: structure }, lessons: true } });
     if (!module?.course.isPublished) throw new NotFoundException("Module not found");
+    const status = await db.academyStatus.findUnique({ where: { academy: module.course.academy }, select: { status: true } });
+    if (status?.status !== "ACTIVE") throw new NotFoundException("Module not found");
     const lesson = module.lessons.find((item) => (item.slug ?? item.id) === sectionSlug);
     if (!lesson) throw new NotFoundException("Section not found");
     const course = module.course;
@@ -116,8 +127,9 @@ export class AcademyService {
   }
 
   async dashboard(userId: string): Promise<DashboardData> {
+    const activeAcademies = (await this.academyStatus.list()).filter(item => item.status === "ACTIVE").map(item => item.academy);
     const [enrollments, events, certificates] = await Promise.all([
-      this.prisma.enrollment.findMany({ where: { userId, course: { isPublished: true } }, include: { course: { include: structure }, progress: true }, orderBy: { enrolledAt: "desc" } }),
+      this.prisma.enrollment.findMany({ where: { userId, course: { isPublished: true, academy: { in: activeAcademies } } }, include: { course: { include: structure }, progress: true }, orderBy: { enrolledAt: "desc" } }),
       this.prisma.xpEvent.findMany({ where: { userId }, orderBy: { createdAt: "asc" } }),
       this.prisma.certificate.findMany({ where: { enrollment: { userId }, revokedAt: null }, orderBy: { issuedAt: "desc" } }),
     ]);

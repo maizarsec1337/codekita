@@ -10,6 +10,7 @@ import { AuthGuard } from "./common/guards/auth.guard";
 import { RolesGuard } from "./common/guards/roles.guard";
 import { PermissionsGuard } from "./common/guards/permissions.guard";
 import { AcademyModule } from "./modules/academy/academy.module";
+import { QuizModule } from "./modules/quiz/quiz.module";
 import { projectRoot } from "./config/project-root";
 import { join } from "node:path";
 
@@ -26,6 +27,7 @@ import { join } from "node:path";
     CoursesModule,
     AuthModule,
     AcademyModule,
+    QuizModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: AuthGuard },

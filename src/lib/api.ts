@@ -132,4 +132,16 @@ export const api = {
     csrfToken: () => request("/auth/csrf-token"),
     changePassword: (currentPassword: string, newPassword: string) => request("/auth/change-password", { method: "POST", body: JSON.stringify({ currentPassword, newPassword }) }),
   },
+
+  quiz: {
+    questions: (quizId: string) => request<{ quiz: any; questions: any[] }>("/quiz/" + encodeURIComponent(quizId) + "/questions"),
+    createAttempt: (quizId: string) => request<{ attemptId: string; attemptNumber: number }>("/quiz/" + encodeURIComponent(quizId) + "/attempts", { method: "POST", body: "{}" }),
+    submitResponses: (attemptId: string, answers: { questionId: string; selectedOptionIds: string[]; answerText?: string }[]) =>
+      request<{ attemptId: string; quizId: string; score: number; maxScore: number; passed: boolean; completedAt: string }>("/quiz/attempts/" + encodeURIComponent(attemptId) + "/responses", {
+        method: "POST",
+        body: JSON.stringify({ answers }),
+      }),
+    getResult: (attemptId: string) => request<{ attemptId: string; quizId: string; score: number; maxScore: number; passed: boolean; completedAt: string; responses: any[] }>("/quiz/attempts/" + encodeURIComponent(attemptId) + "/result"),
+    listAttempts: (quizId: string) => request<{ id: string; attemptNumber: number; score: number; maxScore: number; passed: boolean; startedAt: string; completedAt: string | null }[]>("/quiz/" + encodeURIComponent(quizId) + "/attempts"),
+  },
 };

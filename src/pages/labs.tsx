@@ -28,8 +28,8 @@ export function LabsPage() {
     <div className="page-container py-12">
       <PageHeading
         eyebrow="Learn by working things out"
-        title="Practice labs"
-        description="A focused space for coding, defensive analysis, and AI evaluation. Think deeply. Work deliberately."
+        title="CodeKita Labs — Coming Soon"
+        description="Practice labs are not available yet."
       />
       <div className="mb-7 flex flex-wrap gap-3" role="group" aria-label="Lab category">
         {Object.entries(academies).map(([key, academy]) => (
@@ -49,7 +49,7 @@ export function LabsPage() {
           </button>
         ))}
       </div>
-      {query.isPending ? <CardSkeletons /> : query.isError ? <DataState error title="Labs unavailable" description={query.error.message} retry={() => void query.refetch()} /> : lab ? <LabWorkspace key={lab.id} lab={lab} /> : <DataState title="No labs published" description="An instructor has not published labs in this academy yet." />}
+      {query.isPending ? <CardSkeletons /> : query.isError ? <DataState error title="Labs unavailable" description={query.error.message} retry={() => void query.refetch()} /> : lab ? <LabWorkspace key={lab.id} lab={lab} /> : <DataState title="Coming Soon" description="CodeKita Labs is being prepared." />}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Bookmark, CheckCircle2, List, LockKeyhole, Save, Target } from 'lucide-react';
 import { academyApi } from '@/lib/academy-api';
@@ -22,16 +22,36 @@ export function LearnPage() {
         return (<div role="status" aria-label="Loading lesson" className="h-96 animate-pulse rounded-2xl bg-card"/>);
     if (lesson.isError)
         return (<DataState error title={t('lessonUnavailable')} description={lesson.error.message} retry={() => void lesson.refetch()}/>);
-    return (<Lesson key={lesson.data.id} data={lesson.data} moduleSlug={moduleSlug} sectionSlug={sectionSlug}/>);
+    return (<Lesson key={lesson.data.id} data={lesson.data} moduleSlug={moduleSlug} sectionSlug={sectionSlug} user={user} />);
 }
-function Lesson({ data, moduleSlug, sectionSlug, }: {
-    data: LessonWorkspace;
+function Lesson({ data, moduleSlug, sectionSlug, user }: {
+    data: LessonWorkspace & { progress?: number };
     moduleSlug: string;
     sectionSlug: string;
+    user: import('@codekita/shared').SessionPayload | null;
 }) {
+    const navigate = useNavigate();
     const { t } = useTranslation('courses');
     const client = useQueryClient();
-    const [notes, setNotes] = useState(data.notes), [bookmarked, setBookmarked] = useState(data.bookmarked), [answer, setAnswer] = useState<number>(), [sectionsOpen, setSectionsOpen] = useState(false), [saved, setSaved] = useState(false);
+    const [notes, setNotes] = useState(data.notes), [bookmarked, setBookmarked] = useState(data.bookmarked), [answer, setAnswer] = useState<number>(), [sectionsOpen, setSectionsOpen] = useState(false), [saved, setSaved] = useState(false), [progress, setProgress] = useState<number>(data.progress ?? 0);
+
+    // Lesson navigation functions
+    const handleNav = (direction: number) => {
+        if (!data.modules?.length) return;
+        const currentIndex = data.modules.findIndex(m => m.lessons.some(l => l.slug === sectionSlug));
+        if (currentIndex < 0) return;
+        const newIndex = currentIndex + direction;
+        if (newIndex < 0 || newIndex >= data.modules.length) return;
+        const nextModule = data.modules[newIndex];
+        const firstLesson = nextModule.lessons[0]?.slug;
+        if (firstLesson) {
+            setProgress(prevProgress => {
+                return prevProgress + (data.modules.slice(newIndex, newIndex + 1)[0]?.lessons.length || 0);
+            });
+        }
+        setSectionsOpen(false);
+        navigate(`/learn/${nextModule.slug}/${firstLesson}`);
+    };
     const save = useMutation({
         mutationFn: () => academyApi.save(moduleSlug, sectionSlug, notes, bookmarked),
         onSuccess: async () => {
@@ -55,7 +75,7 @@ function Lesson({ data, moduleSlug, sectionSlug, }: {
         },
     });
     const all = data.modules.flatMap(module => module.lessons.map(section => ({ ...section, moduleSlug: module.slug })));
-    const current = all.findIndex(section => section.id === data.id), previous = all[current - 1], next = all[current + 1], completed = data.completed || complete.isSuccess;
+    const current = all.findIndex(section => section.id === data.id), previous = all[current - 1], next = all[current + 1], completed = data.completed || complete.data?.completed === true;
     const toc = tableOfContents(data.content ?? '');
     const dirty = !saved && (notes !== data.notes || bookmarked !== data.bookmarked);
     return (<div>
@@ -73,7 +93,7 @@ function Lesson({ data, moduleSlug, sectionSlug, }: {
             <span className="xl:hidden">{sectionsOpen ? '−' : '+'}</span>
           </button>
           <div className={cn('mt-5', sectionsOpen ? 'block' : 'hidden xl:block')}>
-            {<><ProgressBar value={all.length ? (data.completedLessonIds.length / all.length) * 100 : 0}/>
+            {<><ProgressBar value={progress ?? (all.length ? (data.completedLessonIds.length / all.length) * 100 : 0)}/>
             <p className="mb-6 mt-2 text-[10px] text-muted-foreground">
               {data.completedLessonIds.length} / {all.length} {t('completedCount')}
             </p></>}

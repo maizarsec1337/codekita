@@ -92,21 +92,57 @@ export class ManagementService {
     ]);
     return { items: items.map(item => ({ ...item, totalLessons: item.course.modules.reduce((total, module) => total + module._count.lessons, 0), completedLessons: item._count.progress })), total, page };
   }
+  async assessmentResults(page: number, search: string) {
+    const where: Prisma.QuizResultWhereInput = search ? { OR: [
+      { user: { email: { contains: search, mode: "insensitive" } } },
+      { quiz: { lesson: { title: { contains: search, mode: "insensitive" } } } },
+      { quiz: { lesson: { module: { course: { title: { contains: search, mode: "insensitive" } } } } } },
+    ] } : {};
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.quizResult.findMany({ where, skip: (page - 1) * 25, take: 25, orderBy: [{ createdAt: "desc" }, { id: "asc" }], select: { id: true, passed: true, createdAt: true, user: { select: { email: true } }, quiz: { select: { lesson: { select: { title: true, module: { select: { course: { select: { title: true } } } } } } } } } }),
+      this.prisma.quizResult.count({ where }),
+    ]);
+    return { items, total, page };
+  }
   async settings() {
     return await this.prisma.platformSetting.findUnique({ where: { id: "platform" }, select: { registrationEnabled: true } }) ?? { registrationEnabled: true };
   }
   async updateSettings(registrationEnabled: boolean) {
     return this.prisma.platformSetting.upsert({ where: { id: "platform" }, create: { id: "platform", registrationEnabled }, update: { registrationEnabled }, select: { registrationEnabled: true } });
   }
+  async questions(page: number, search: string, status: "all" | "active" | "archived") {
+    const where: Prisma.QuestionWhereInput = search
+      ? {
+          OR: [
+            { question: { contains: search, mode: "insensitive" } },
+            { options: { some: { text: { contains: search, mode: "insensitive" } } } },
+          ],
+        }
+      : {};
+
+    const statusWhere = status === "all"
+      ? {}
+      : status === "active"
+        ? { options: { some: {} } }
+        : { options: { none: {} } };
+
+    const finalWhere = { ...where, ...statusWhere };
+
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.question.findMany({ where: finalWhere, skip: (page - 1) * 25, take: 25, orderBy: { order: "asc" } }),
+      this.prisma.question.count({ where: finalWhere }),
+    ]);
+    return { items, total, page };
+  }
   async templates() {
     return (await this.prisma.curriculumTemplate.findMany({ orderBy: { slug: "asc" } })).map(item => pathInputSchema.parse(item.content));
   }
   async labs() {
-    return { execution: { available: false, reason: "An isolated runner is not configured." }, labs: await this.prisma.lab.findMany({ where: { isPublished: true }, orderBy: { title: "asc" } }) };
+    return { execution: { available: false, reason: "CodeKita Labs is coming soon." }, labs: [] };
   }
   async labDraft(userId: string, labId: string) {
-    if (!await this.prisma.lab.findFirst({ where: { id: labId, isPublished: true } })) throw new NotFoundException("Lab not found");
-    return this.prisma.labDraft.findUnique({ where: { userId_labId: { userId, labId } } });
+    void userId; void labId;
+    throw new NotFoundException("Lab not found");
   }
   async saveLabDraft(userId: string, labId: string, input: { code: string; language: string }) {
     await this.labDraft(userId, labId);
